@@ -22,8 +22,9 @@ is part of that version (`EngineConfig.kokoroVersion`), which is why it lives he
 | **mp3** (`mp3.dart`, `mp3_info.dart`, `mp3_gain.dart`) | WAV → 128 kbit/s mp3 (ffmpeg), the frame walk every file passes, EBU R128 measurement, lossless gain (mp3gain's `global_gain`). |
 | **Phone** (`ports.dart`, `device.dart`, `audio_out.dart`) | The interfaces the apps' services are written against, and their Android implementations. |
 
-`package:audio_reader_engine/audio_reader_engine.dart` is all of it; `text.dart` only the pure-Dart
-part (command-line tools, isolates); `testing.dart` helpers for tests (`fakeMp3`).
+`package:audio_reader_engine/audio_reader_engine.dart` is all of it; `core.dart` all but the phone's
+audio, device and mp3 encoder (no Flutter: command-line tools, isolates); `testing.dart` helpers
+for tests (`fakeMp3`).
 
 ## Using it
 
