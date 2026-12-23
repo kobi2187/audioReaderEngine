@@ -1,0 +1,29 @@
+name: audio_reader_engine
+description: >-
+  The engine shared by participating-encoders and mhReader: sentences, Kokoro TTS on the phone,
+  levelled 128 kbit/s mp3 named by hash, the voice's download, audio output.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  archive: ^4.0.0
+  audioplayers: ^6.8.1
+  connectivity_plus: ^6.0.3
+  crypto: ^3.0.3
+  ffi: ^2.2.0
+  # MP3 (libmp3lame) encoder and the EBU R128 meter
+  ffmpeg_kit_flutter_new_audio: ^1.0.0
+  http: ^1.2.0
+  path: ^1.9.0
+  sherpa_onnx: ^1.12.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0

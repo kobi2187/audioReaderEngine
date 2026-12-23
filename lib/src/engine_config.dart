@@ -1,0 +1,53 @@
+/// What both readers (participating-encoders, mhReader) share about the audio: the voice, the
+/// model, and how a sentence's mp3 is made. Everything here that changes the sound is part of the
+/// block hash ([blockHash]), so audio made differently is never mixed up: the platform shares
+/// sentences between the apps by hash alone.
+class EngineConfig {
+  /// What a block's audio is made by: the Kokoro model release, then the revision of what is done
+  /// around it ([speakable], [levelSpeech]). A new revision means every block is made again.
+  /// 2: no static at the end of quotes, -18 LUFS. 3: speech compressed (3:1) before levelling, so
+  /// short sentences match long ones.
+  static const kokoroVersion = 'kokoro-en-v0_19-3';
+  static const modelUrl = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-en-v0_19.tar.bz2';
+  static const modelDirName = 'kokoro-en-v0_19';
+
+  /// Where the voice's files are fetched one by one (no archive to unpack). Copies of the
+  /// official release made by others: every file is checked against the official SHA-256
+  /// (model_files.dart), so a mirror can't change a byte. Tried in order, per file.
+  static const modelMirrors = [
+    'https://huggingface.co/Mer0vin8ian/kokoro-en-v0_19/resolve/main',
+    'https://huggingface.co/abastian/kokoro-en-v0_19/resolve/main',
+  ];
+
+  /// Size of the download (resumed downloads show progress before the server answers).
+  static const modelDownloadBytes = 319625534;
+
+  /// Size of the model once unpacked (360 files): the unpacking progress bar's 100 %.
+  static const modelUnpackedBytes = 369315617;
+
+  /// British English, female "Isabella". Part of the block hash.
+  static const voice = 'bf_isabella';
+
+  /// Speaker id of [voice] inside kokoro-en-v0_19 (voices.bin order:
+  /// af, af_bella, af_nicole, af_sarah, af_sky, am_adam, am_michael,
+  /// bf_emma, bf_isabella, bm_george, bm_lewis).
+  static const speakerId = 8;
+
+  static const mp3BitrateKbps = 128;
+
+  /// Everything the apps play is this loud (integrated loudness, EBU R128 / ITU BS.1770).
+  static const loudnessLufs = -18.0;
+
+  /// ...with peaks under this (dBFS).
+  static const maxPeakDb = -1.5;
+
+  /// Kokoro speaks at most about this much (UTF-8 bytes) in one go: a longer sentence is cut
+  /// where a reader would breathe ([splitLong]).
+  static const maxBlockBytes = 900;
+
+  /// Background work (anything but what is being listened to) needs at least this much battery...
+  static const minBatteryPercent = 90;
+
+  /// ...and a battery temperature below this (°C).
+  static const maxBatteryTempC = 38.0;
+}
