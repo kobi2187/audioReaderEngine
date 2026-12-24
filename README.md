@@ -38,10 +38,6 @@ dependencies:
       ref: <commit>
 ```
 
-The repository is private, so an app's CI needs a token that can read it: a fine-grained personal
-access token with *Contents: read* on this repository, saved in the app's repository as the
-Actions secret `ENGINE_TOKEN`. Their workflows hand it to git before `flutter pub get`.
-
 Working on the engine and an app together: a `pubspec_overrides.yaml` in the app (not committed)
 with `dependency_overrides: {audio_reader_engine: {path: ../audioreaderengine}}`.
 
