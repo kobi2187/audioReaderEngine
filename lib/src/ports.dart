@@ -45,24 +45,43 @@ abstract class AudioOut {
 }
 
 class DeviceStatus {
-  DeviceStatus(this.batteryPercent, this.tempC, this.charging, this.wifi, this.online);
+  DeviceStatus(this.batteryPercent, this.tempC, this.charging, this.wifi, this.online, {this.powerSave = false});
   final int batteryPercent;
   final double tempC;
   final bool charging;
   final bool wifi;
   final bool online;
 
+  /// Android's Battery Saver is on.
+  final bool powerSave;
+
   bool get hot => tempC >= EngineConfig.maxBatteryTempC;
   bool get batteryOk => batteryPercent >= EngineConfig.minBatteryPercent;
+  bool get batteryLow => !charging && batteryPercent < EngineConfig.lowBatteryPercent;
 
-  /// May we do optional background synthesis (other books, platform jobs)?
-  bool allowsBackground({bool onlyWhileCharging = false}) => batteryOk && !hot && (!onlyWhileCharging || charging);
+  /// May we prepare the next minutes of what is being listened to? Not on a warm phone, in
+  /// Battery Saver or on a low battery: then only playing makes what it needs, as it plays.
+  bool get allowsListening => listeningPauseReason == null;
 
-  /// Why background work is paused, or null if it isn't.
+  /// Why preparing ahead for the listener waits, or null if it doesn't.
+  String? get listeningPauseReason {
+    if (hot) return 'phone is warm (${tempC.toStringAsFixed(0)}°C)';
+    if (powerSave) return 'Battery Saver is on';
+    if (batteryLow) return 'battery $batteryPercent%';
+    return null;
+  }
+
+  /// May we do optional background synthesis (other books, the rest of this one, platform jobs)?
+  bool allowsBackground({bool onlyWhileCharging = false}) => pauseReason(onlyWhileCharging: onlyWhileCharging) == null;
+
+  /// Why background work is paused, or null if it isn't: it needs a cool phone, Battery Saver
+  /// off, and a charger or a nearly full battery (always a charger with [onlyWhileCharging]).
   String? pauseReason({bool onlyWhileCharging = false}) {
     if (hot) return 'phone is warm (${tempC.toStringAsFixed(0)}°C)';
-    if (!batteryOk) return 'battery $batteryPercent% (needs ${EngineConfig.minBatteryPercent}%)';
-    if (onlyWhileCharging && !charging) return 'waiting for charger';
+    if (powerSave) return 'Battery Saver is on';
+    if (charging) return null;
+    if (onlyWhileCharging) return 'waiting for charger';
+    if (!batteryOk) return 'battery $batteryPercent% (needs ${EngineConfig.minBatteryPercent}% or a charger)';
     return null;
   }
 }

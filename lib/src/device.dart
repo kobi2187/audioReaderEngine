@@ -21,6 +21,7 @@ class Device implements DeviceInfo {
       b['charging'] as bool,
       wifi,
       online,
+      powerSave: b['powerSave'] as bool? ?? false, // apps whose channel doesn't say: off
     );
   }
 }

@@ -45,9 +45,15 @@ class EngineConfig {
   /// where a reader would breathe ([splitLong]).
   static const maxBlockBytes = 900;
 
-  /// Background work (anything but what is being listened to) needs at least this much battery...
+  /// Background work (anything but the next minutes of what is being listened to) needs a
+  /// charger, or at least this much battery...
   static const minBatteryPercent = 90;
 
-  /// ...and a battery temperature below this (°C).
+  /// ...and a battery temperature below this (°C), and Battery Saver off. A warm phone or Battery
+  /// Saver also stops preparing ahead for the listener: playing makes what it needs itself.
   static const maxBatteryTempC = 38.0;
+
+  /// Unplugged and below this, nothing is prepared ahead at all (playing still makes the
+  /// sentence being read and the next few).
+  static const lowBatteryPercent = 20;
 }
