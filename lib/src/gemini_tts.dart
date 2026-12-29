@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'engine_config.dart';
@@ -76,10 +77,17 @@ class GeminiTts implements CancellableSynthesizer {
     }
     if (_cancel) throw SynthesisCancelled();
     if (r.statusCode != 200) throw geminiError(r.statusCode, r.body, retryAfter: r.headers['retry-after']);
-    final pcm = audioOf(r.bodyBytes);
-    if (pcm == null || pcm.samples.isEmpty) throw GeminiUnavailable('Gemini sent no audio for this sentence');
-    File(wavPath).writeAsBytesSync(wavBytes(levelSpeech(pcm.samples, pcm.rate), pcm.rate));
+    if (!await _write(r.bodyBytes, wavPath)) throw GeminiUnavailable('Gemini sent no audio for this sentence');
   }
+
+  /// Levels the audio of an answer into [wavPath], off the app's main thread (it would make the
+  /// screen stutter). False if the answer holds none.
+  static Future<bool> _write(Uint8List json, String wavPath) => Isolate.run(() {
+        final pcm = audioOf(json);
+        if (pcm == null || pcm.samples.isEmpty) return false;
+        File(wavPath).writeAsBytesSync(wavBytes(levelSpeech(pcm.samples, pcm.rate), pcm.rate));
+        return true;
+      });
 
   /// The request can't be stopped halfway: what comes back is dropped.
   @override

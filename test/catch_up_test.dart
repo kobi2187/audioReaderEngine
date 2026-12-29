@@ -129,11 +129,26 @@ void main() {
     expect(CatchUp().pauseAfter(const [Upcoming(s5)]), Duration.zero, reason: 'nothing made yet: nothing known');
   });
 
-  test('a sentence not made yet: its length from the voice\'s pace, at the listener\'s speed', () {
-    final u = Upcoming.text('How brave they’ll all think me at home!', isabellaPace, speed: 1.5);
-    expect(u.length.inMilliseconds,
-        closeTo(isabellaPace.expected('How brave they’ll all think me at home!') / 1.5 * 1000, 1));
+  test('faster playback uses the sentences up sooner; making them takes as long as ever', () {
+    final c = CatchUp()..made(const Duration(seconds: 1), const Duration(milliseconds: 1200)); // cost 1.2
+    const s6 = Duration(seconds: 6);
+    // the second is ready in 7.2 s; the first lasts 6 s, or 3 s at 2x: 1.2 or 4.2 s over two rests
+    const next = [Upcoming(s6, ready: true), Upcoming(s6)];
+    expect(c.pauseAfter(next), const Duration(milliseconds: 600));
+    expect(c.pauseAfter(next, speed: 2), const Duration(milliseconds: 2100));
+    // made a little faster than read (0.8), but not at 1.5x
+    final quick = CatchUp()..made(const Duration(seconds: 10), const Duration(seconds: 8));
+    const ahead = [Upcoming(s6, ready: true), Upcoming(s6), Upcoming(s6), Upcoming(s6)];
+    expect(quick.pauseAfter(ahead), Duration.zero);
+    expect(quick.pauseAfter(ahead, speed: 1.5), greaterThan(Duration.zero));
+  });
+
+  test('a sentence known by its text: its length from the voice\'s pace', () {
+    const text = 'How brave they’ll all think me at home!';
+    final u = Upcoming.text(text, isabellaPace);
+    expect(u.length.inMilliseconds, closeTo(isabellaPace.expected(text) * 1000, 1));
     expect(u.ready, isFalse);
+    expect(Upcoming.text(text, isabellaPace, ready: true).ready, isTrue);
   });
 
   test('watch: a synthesizer\'s sentences are measured from their WAVs', () async {

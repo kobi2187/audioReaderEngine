@@ -42,14 +42,15 @@ class CatchUp {
   /// How long to rest after the sentence that just ended, given [next]: the sentences after it,
   /// in order, to the end of the chapter or a few paragraphs on (as far as the rests should
   /// spread the waiting; at least the next one). They are made in that order; [making]: how long
-  /// the first one not yet ready has been in the making.
+  /// the first one not yet ready has been in the making. [speed]: the listener's; faster playback
+  /// uses the sentences up sooner, but making them takes as long as ever.
   ///
   /// Sentence k (0: the next one) can start once it is made, at `cost * (the lengths not yet made,
   /// up to and including it) - making` from now; without rests it would start after the lengths
-  /// of those before it. The silence it needs is shared by the k + 1 rests before it (this one
+  /// of those before it, played at [speed]. The silence it needs is shared by the k + 1 rests before it (this one
   /// and one after each sentence before it): the rest is the largest share over the stretch, at
   /// most [maxPause]. Past that playback still waits for a sentence that isn't made.
-  Duration pauseAfter(List<Upcoming> next, {Duration making = Duration.zero}) {
+  Duration pauseAfter(List<Upcoming> next, {Duration making = Duration.zero, double speed = 1.0}) {
     final c = _cost;
     if (c == null || next.isEmpty) return Duration.zero;
     var ready = -making.inMicroseconds.toDouble(); // when the sentences not yet made will be, from now
@@ -61,7 +62,7 @@ class CatchUp {
         ready += c * length;
         rest = max(rest, (ready - start) / (k + 1));
       }
-      start += length;
+      start += length / speed;
     }
     return Duration(microseconds: min(rest, maxPause.inMicroseconds.toDouble()).round());
   }
@@ -99,16 +100,13 @@ class _Watched implements CancellableSynthesizer {
   }
 }
 
-/// A sentence still to be read: how long it is (the listener's time: at 1.5x speed, two thirds
-/// of its audio) and whether it is made.
+/// A sentence still to be read: how long its audio is (at normal speed) and whether it is made.
 class Upcoming {
   const Upcoming(this.length, {this.ready = false});
 
-  /// One not made yet: its length as [pace] expects it of [text] (the voice's usual pace), at the
-  /// listener's [speed].
-  Upcoming.text(String text, Pace pace, {double speed = 1.0})
-      : length = Duration(microseconds: (pace.expected(text) / speed * 1e6).round()),
-        ready = false;
+  /// One known by its [text] only: its length as [pace] expects it (the voice's usual pace).
+  Upcoming.text(String text, Pace pace, {this.ready = false})
+      : length = Duration(microseconds: (pace.expected(text) * 1e6).round());
 
   final Duration length;
   final bool ready;
