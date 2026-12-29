@@ -185,6 +185,19 @@ void main() {
       expect(s.voice, leda);
     });
 
+    test('retry: the listener added credit or allowed the key: Leda at once', () async {
+      final s = make();
+      for (final error in [429, 403]) {
+        next = [error];
+        expect(await s.synthesize('One.', wav('1')), isabella);
+        expect(await s.synthesize('Two.', wav('2')), isabella);
+        s.retry();
+        expect(s.voice, leda);
+        expect(s.pausedBecause, isNull);
+        expect(await s.synthesize('Three.', wav('3')), leda);
+      }
+    });
+
     test('the listener turned Leda off: Isabella, Gemini never asked', () async {
       var asked = false;
       final s = CreditedSynthesizer(

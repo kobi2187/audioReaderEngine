@@ -227,6 +227,14 @@ class CreditedSynthesizer implements CancellableSynthesizer {
     return w == null || !_clock().isBefore(w);
   }
 
+  /// Tries the online voice again at the next sentence, whatever stopped it (the listener added
+  /// credit, or allowed the key to use the model).
+  void retry() {
+    _waitUntil = null;
+    _rejectedKey = null;
+    _paused = null;
+  }
+
   /// Makes [text] into [wavPath] and answers the voice that made it.
   Future<Voice> synthesize(String text, String wavPath) async {
     if (_useOnline) {
