@@ -6,8 +6,23 @@ class EngineConfig {
   /// What a block's audio is made by: the Kokoro model release, then the revision of what is done
   /// around it ([speakable], [levelSpeech]). A new revision means every block is made again.
   /// 2: no static at the end of quotes, -18 LUFS. 3: speech compressed (3:1) before levelling, so
-  /// short sentences match long ones.
-  static const kokoroVersion = 'kokoro-en-v0_19-3';
+  /// short sentences match long ones. 4: one pace for every sentence (a sentence more than 10 %
+  /// faster or slower than Isabella's usual pace is made again at a speed that evens it out).
+  static const kokoroVersion = 'kokoro-en-v0_19-4';
+
+  /// Gemini's text-to-speech model for the online voice (Leda), and its version: the model, then
+  /// the revision of what is done around it, as for [kokoroVersion]. Part of every block hash.
+  /// Flash-Lite: Google's "cost-efficient" speech model (gemini-3.8-flash-tts sounds richer and
+  /// costs more).
+  static const geminiModel = 'gemini-3.8-flash-lite-tts';
+  static const geminiVersion = '$geminiModel-1';
+
+  /// Gemini voice name of [leda] (one of Gemini's 30 prebuilt voices).
+  static const geminiVoice = 'Leda';
+
+  /// The silence playback may add after a sentence when making them is slower than reading them
+  /// (CatchUp): at most this long.
+  static const maxCatchUpPause = Duration(seconds: 4);
   static const modelUrl = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-en-v0_19.tar.bz2';
   static const modelDirName = 'kokoro-en-v0_19';
 

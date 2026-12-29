@@ -1,4 +1,6 @@
 import 'engine_config.dart';
+import 'pace.dart';
+import 'speech_text.dart';
 
 /// The voices the app reads with, and which books each can read.
 ///
@@ -8,8 +10,11 @@ import 'engine_config.dart';
 /// for a new [VoiceEngine], its sherpa-onnx model config in TtsEngine. Books in a language no
 /// voice reads are still listed and readable (LibriVox recordings), never made into audio.
 enum VoiceEngine {
-  /// Kokoro (sherpa-onnx's OfflineTtsKokoroModelConfig).
+  /// Kokoro (sherpa-onnx's OfflineTtsKokoroModelConfig), on the phone.
   kokoro,
+
+  /// Google's Gemini text-to-speech, online, with the listener's own API key (GeminiTts).
+  gemini,
 }
 
 class Voice {
@@ -20,8 +25,9 @@ class Voice {
     required this.languages,
     required this.engine,
     required this.version,
-    required this.modelDir,
-    required this.speakerId,
+    this.modelDir = '',
+    this.speakerId = 0,
+    this.pace,
   });
 
   /// Part of every block hash ("bf_isabella").
@@ -43,6 +49,16 @@ class Voice {
 
   /// The speaker inside a multi-speaker model.
   final int speakerId;
+
+  /// The voice's usual pace: a sentence that comes out faster or slower is made again at a speed
+  /// that evens it out ([Pace]). Null: as the voice says it.
+  final Pace? pace;
+
+  /// Made online (needs the network, and an API key with credit), not on the phone.
+  bool get online => engine == VoiceEngine.gemini;
+
+  /// The hash of [text] in this voice ([blockHash]): Leda's sentences and Isabella's are kept apart.
+  String hashOf(String text) => blockHash(text, voice: id, version: version);
 }
 
 const isabella = Voice(
@@ -54,10 +70,28 @@ const isabella = Voice(
   version: EngineConfig.kokoroVersion,
   modelDir: EngineConfig.modelDirName,
   speakerId: EngineConfig.speakerId,
+  pace: isabellaPace,
 );
 
-/// Every voice; the first is the default.
+/// Gemini's "Leda", read with the listener's own Gemini API key while it has credit (GeminiTts,
+/// CreditedSynthesizer): Isabella reads on when it runs out. Many languages (Gemini detects which).
+const leda = Voice(
+  id: 'gemini_leda',
+  name: 'Leda',
+  description: 'Gemini · online, with your API key',
+  languages: {
+    'en', 'fr', 'de', 'es', 'it', 'pt', 'nl', 'fi', 'sv', 'da', 'no', 'pl', 'hu', 'el', //
+    'zh', 'ja', 'ru', 'ca', 'cs', 'he',
+  },
+  engine: VoiceEngine.gemini,
+  version: EngineConfig.geminiVersion,
+);
+
+/// Every voice made on the phone; the first is the default.
 const voices = [isabella];
+
+/// Voices made online with the listener's own key: offered, never the default.
+const onlineVoices = [leda];
 
 /// The voice that reads a book in [language] (a Gutenberg code; null: not known, which for
 /// Gutenberg's catalogue and the listener's own files means English). Null: no voice yet.

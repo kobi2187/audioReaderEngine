@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
-import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 import 'package:path/path.dart' as p;
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
@@ -16,7 +15,9 @@ import 'model_install.dart';
 import 'model_progress.dart';
 import 'ports.dart';
 import 'resumable_download.dart';
+import 'pace.dart';
 import 'speech.dart';
+import 'wav.dart';
 
 /// On-device Kokoro synthesis (sherpa-onnx) running in its own isolate so the UI never stalls.
 class TtsEngine implements CancellableSynthesizer {
@@ -147,8 +148,18 @@ class TtsEngine implements CancellableSynthesizer {
     final dir = (await _modelDir()).path;
     final ready = ReceivePort();
     _stop ??= calloc<Int32>();
-    _iso = await Isolate.spawn(
-        _entry, [ready.sendPort, dir, nativeLibDir ?? '', _stop!.address, voice.speakerId, voice.engine.index]);
+    final pace = voice.pace;
+    _iso = await Isolate.spawn(_entry, [
+      ready.sendPort, dir, nativeLibDir ?? '', _stop!.address, voice.speakerId, voice.engine.index, //
+      if (pace != null) ...[
+        pace.perLetter,
+        pace.perPause,
+        pace.perSentence,
+        pace.tolerance,
+        pace.slowest,
+        pace.fastest
+      ],
+    ]);
     final events = ready.asBroadcastStream();
     final first = await events.first.timeout(const Duration(minutes: 2));
     if (first is! SendPort) {
@@ -192,12 +203,16 @@ class TtsEngine implements CancellableSynthesizer {
     final main = args[0] as SendPort;
     final dir = args[1] as String;
     final stop = Pointer<Int32>.fromAddress(args[3] as int);
+    final pv = args.skip(6).map((v) => v as double).toList();
+    final pace = pv.length == 6
+        ? Pace(perLetter: pv[0], perPause: pv[1], perSentence: pv[2], tolerance: pv[3], slowest: pv[4], fastest: pv[5])
+        : null;
     final sherpa.OfflineTts tts;
     try {
       final lib = args[2] as String;
       sherpa.initBindings(lib.isEmpty ? null : lib);
       // one model config per VoiceEngine (only Kokoro so far)
-      assert(VoiceEngine.values[args[5] as int] == VoiceEngine.kokoro);
+      assert(VoiceEngine.values[args[5] as int] == VoiceEngine.kokoro); // Gemini: GeminiTts
       tts = sherpa.OfflineTts(sherpa.OfflineTtsConfig(
         model: sherpa.OfflineTtsModelConfig(
           kokoro: sherpa.OfflineTtsKokoroModelConfig(
@@ -220,46 +235,26 @@ class TtsEngine implements CancellableSynthesizer {
     port.listen((m) {
       final msg = m as List;
       try {
+        final text = msg[1] as String;
         // after each sentence: 0 = stop here (the listener moved on), 1 = go on
-        final audio = tts.generateWithConfig(
-            text: msg[1] as String,
-            config: sherpa.OfflineTtsGenerationConfig(sid: args[4] as int, speed: 1.0),
+        sherpa.GeneratedAudio say(double speed) => tts.generateWithConfig(
+            text: text,
+            config: sherpa.OfflineTtsGenerationConfig(sid: args[4] as int, speed: speed),
             onProgress: (_, __) => stop.value == 0 ? 1 : 0);
+        var audio = say(1.0);
+        // one pace for every sentence: noticeably faster or slower than usual, it is made again
+        final again = stop.value == 0 ? pace?.speedFor(text, speechSeconds(audio.samples, audio.sampleRate)) : null;
+        if (again != null) audio = say(again);
         if (stop.value != 0) {
           main.send([msg[0], '', _cancelled]);
           return;
         }
-        File(msg[2] as String).writeAsBytesSync(_wav(levelSpeech(audio.samples, audio.sampleRate), audio.sampleRate));
+        File(msg[2] as String)
+            .writeAsBytesSync(wavBytes(levelSpeech(audio.samples, audio.sampleRate), audio.sampleRate));
         main.send([msg[0], msg[2], null]);
       } catch (e) {
         main.send([msg[0], '', '$e']);
       }
     });
-  }
-
-  static Uint8List _wav(Float32List s, int rate) {
-    final data = ByteData(44 + s.length * 2);
-    void str(int o, String v) {
-      for (var i = 0; i < v.length; i++) {
-        data.setUint8(o + i, v.codeUnitAt(i));
-      }
-    }
-
-    str(0, 'RIFF');
-    data.setUint32(4, 36 + s.length * 2, Endian.little);
-    str(8, 'WAVEfmt ');
-    data.setUint32(16, 16, Endian.little);
-    data.setUint16(20, 1, Endian.little); // PCM
-    data.setUint16(22, 1, Endian.little); // mono
-    data.setUint32(24, rate, Endian.little);
-    data.setUint32(28, rate * 2, Endian.little);
-    data.setUint16(32, 2, Endian.little);
-    data.setUint16(34, 16, Endian.little);
-    str(36, 'data');
-    data.setUint32(40, s.length * 2, Endian.little);
-    for (var i = 0; i < s.length; i++) {
-      data.setInt16(44 + i * 2, (s[i].clamp(-1.0, 1.0) * 32767).round(), Endian.little);
-    }
-    return data.buffer.asUint8List();
   }
 }
