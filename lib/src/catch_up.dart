@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math';
 import 'engine_config.dart';
+import 'pace.dart';
 import 'ports.dart';
 import 'wav.dart';
 
@@ -10,20 +11,16 @@ import 'wav.dart';
 /// does, so the making keeps up: [pauseAfter] says how long, never more than [maxPause] (4 s).
 ///
 /// Making costs [cost] seconds per second of audio (measured over the last sentences made, by
-/// [watch]). At a cost of 1.5, a 6-second sentence takes 9 s to make: a pause of 3 s after each
-/// 6-second sentence keeps up. With a cost under 1, or enough already made ahead, no pause.
+/// [watch] or [time]). From it, [pauseAfter] works out when each sentence still to come (to the
+/// end of the chapter, or a few paragraphs on: the app's choice) will be ready, how much silence
+/// that stretch needs so none of them is late, and spreads it evenly over the rests between them.
+/// Enough made ahead, or making faster than reading: no rest.
 /// Pure Dart, no Flutter (the apps' players and their tests use it).
 class CatchUp {
-  CatchUp(
-      {this.maxPause = EngineConfig.maxCatchUpPause,
-      this.comfortable = const Duration(seconds: 30),
-      this.weight = 0.3});
+  CatchUp({this.maxPause = EngineConfig.maxCatchUpPause, this.weight = 0.3});
 
-  /// The longest pause it adds after a sentence.
+  /// The longest rest it adds after a sentence.
   final Duration maxPause;
-
-  /// Made ahead of the listener by at least this much: no pause, whatever the cost.
-  final Duration comfortable;
 
   /// How much the last sentence made counts in [cost] (an average that follows changes: the phone
   /// warms up, Gemini answers more slowly, the network goes).
@@ -42,19 +39,31 @@ class CatchUp {
     _cost = _cost == null ? c : _cost! + weight * (c - _cost!);
   }
 
-  /// How long to stay silent after a sentence of [sentence], when [ahead] is already made beyond
-  /// it (the sentences after it that are ready): what reading it cost the making, `sentence *
-  /// (cost - 1)`, at most [maxPause]; nothing once [comfortable] is made ahead.
+  /// How long to rest after the sentence that just ended, given [next]: the sentences after it,
+  /// in order, to the end of the chapter or a few paragraphs on (as far as the rests should
+  /// spread the waiting; at least the next one). They are made in that order; [making]: how long
+  /// the first one not yet ready has been in the making.
   ///
-  /// It rests even when the next sentence happens to be ready: that is how a lead builds up for
-  /// the long sentence that comes later. Measured (simulated chapters of 1.5-15 s sentences,
-  /// making 1.3x slower than reading): silences over 4 s went from 28 % of sentences to 3 %, with
-  /// the same silence in all; resting more than this made no difference.
-  Duration pauseAfter(Duration sentence, {Duration ahead = Duration.zero}) {
+  /// Sentence k (0: the next one) can start once it is made, at `cost * (the lengths not yet made,
+  /// up to and including it) - making` from now; without rests it would start after the lengths
+  /// of those before it. The silence it needs is shared by the k + 1 rests before it (this one
+  /// and one after each sentence before it): the rest is the largest share over the stretch, at
+  /// most [maxPause]. Past that playback still waits for a sentence that isn't made.
+  Duration pauseAfter(List<Upcoming> next, {Duration making = Duration.zero}) {
     final c = _cost;
-    if (c == null || c <= 1 || ahead >= comfortable) return Duration.zero;
-    final behind = sentence.inMicroseconds * (c - 1);
-    return Duration(microseconds: max(0, min(behind.round(), maxPause.inMicroseconds)));
+    if (c == null || next.isEmpty) return Duration.zero;
+    var ready = -making.inMicroseconds.toDouble(); // when the sentences not yet made will be, from now
+    var start = 0.0; // when sentence k would start without rests
+    var rest = 0.0;
+    for (var k = 0; k < next.length; k++) {
+      final length = next[k].length.inMicroseconds.toDouble();
+      if (!next[k].ready) {
+        ready += c * length;
+        rest = max(rest, (ready - start) / (k + 1));
+      }
+      start += length;
+    }
+    return Duration(microseconds: min(rest, maxPause.inMicroseconds.toDouble()).round());
   }
 
   /// Runs [make], which writes a sentence's WAV at [wavPath], and counts it towards [cost] (the
@@ -88,4 +97,19 @@ class _Watched implements CancellableSynthesizer {
   void cancelCurrent() {
     if (_inner case final CancellableSynthesizer c) c.cancelCurrent();
   }
+}
+
+/// A sentence still to be read: how long it is (the listener's time: at 1.5x speed, two thirds
+/// of its audio) and whether it is made.
+class Upcoming {
+  const Upcoming(this.length, {this.ready = false});
+
+  /// One not made yet: its length as [pace] expects it of [text] (the voice's usual pace), at the
+  /// listener's [speed].
+  Upcoming.text(String text, Pace pace, {double speed = 1.0})
+      : length = Duration(microseconds: (pace.expected(text) / speed * 1e6).round()),
+        ready = false;
+
+  final Duration length;
+  final bool ready;
 }
