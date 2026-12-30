@@ -8,6 +8,10 @@ import 'engine_config.dart';
 /// lower case (“Why?” she asked.). What closes a sentence stays with it: quotes and brackets
 /// after its stop (He said, “Go home.”), and the space after it.
 ///
+/// Other scripts' stops count too (Arabic, Devanagari, Armenian). Chinese and Japanese put no space
+/// after theirs ("。", "！", "？"): the sentence ends right there, unless what was quoted goes on in
+/// Japanese (「はい。」と言った。).
+///
 /// Rules, not a trained model: decided by the word before the stop and the one after it. Where
 /// that is truly ambiguous (an abbreviation that can also end a sentence: "U.S.", "Inc.", "Jr."),
 /// the stop ends the sentence when the next word is one sentences usually start with
@@ -39,6 +43,10 @@ List<String> sentences(String text, {Set<String> starters = defaultStarters}) {
       k++;
     }
     if (k >= n || !isSpaceRune(c[k])) {
+      if (k < n && c.getRange(i, j).any(_isFullStop) && !(k > j && _quoteGoesOn(c[k]))) {
+        out.add(text.substring(at[start], at[k])); // no space between these sentences
+        start = k;
+      }
       i = k;
       continue;
     }
@@ -69,7 +77,7 @@ List<String> sentencePieces(String paragraph,
     for (final piece in splitLong(s, maxBytes)) {
       final t = trimSpaces(piece);
       if (t.isEmpty) continue;
-      if (!_saysSomething(t)) {
+      if (!saysSomething(t)) {
         if (out.isNotEmpty) {
           out[out.length - 1] = '${out.last} $t';
         } else {
@@ -383,6 +391,12 @@ const _breaths = [
   [0x2C, 0x20], // ", "
   [0x20, 0x2014, 0x20], // " — "
   [0x20, 0x2013, 0x20], // " – "
+  [0x61B, 0x20], // "؛ "
+  [0x60C, 0x20], // "، "
+  [0xFF1B], // "；"
+  [0xFF1A], // "："
+  [0xFF0C], // "，"
+  [0x3001], // "、"
   [0x20], // " "
 ];
 
@@ -391,10 +405,40 @@ const _breaths = [
 const _dot = 0x2E, _bang = 0x21, _question = 0x3F, _newline = 0x0A, _apostrophe = 0x27, _hyphen = 0x2D;
 const _rightQuote = 0x2019;
 
-bool _isStop(int r) => r == _dot || r == _bang || r == _question || r == 0x2026; // . ! ? …
+/// . ! ? … and the stops of Arabic (؟ ۔), Devanagari (। ॥), Armenian (։), Chinese and Japanese.
+bool _isStop(int r) =>
+    r == _dot ||
+    r == _bang ||
+    r == _question ||
+    r == 0x2026 ||
+    r == 0x61F ||
+    r == 0x6D4 ||
+    r == 0x964 ||
+    r == 0x965 ||
+    r == 0x589 ||
+    _isFullStop(r);
 
-/// " ' ” ’ » ) ]
-bool _isCloser(int r) => r == 0x22 || r == 0x27 || r == 0x201D || r == 0x2019 || r == 0xBB || r == 0x29 || r == 0x5D;
+/// 。 ！ ？ : no space follows them.
+bool _isFullStop(int r) => r == 0x3002 || r == 0xFF01 || r == 0xFF1F;
+
+/// と or っ after a closing quote: 「はい。」と言った (“Yes,” she said).
+bool _quoteGoesOn(int r) => r == 0x3068 || r == 0x3063;
+
+/// " ' ” ’ » ) ] 」 』 〉 》 】 ）
+bool _isCloser(int r) =>
+    r == 0x22 ||
+    r == 0x27 ||
+    r == 0x201D ||
+    r == 0x2019 ||
+    r == 0xBB ||
+    r == 0x29 ||
+    r == 0x5D ||
+    r == 0x300D ||
+    r == 0x300F ||
+    r == 0x3009 ||
+    r == 0x300B ||
+    r == 0x3011 ||
+    r == 0xFF09;
 
 /// “ ‘ " ' « ( [
 bool _isOpener(int r) => r == 0x201C || r == 0x2018 || r == 0x22 || r == 0x27 || r == 0xAB || r == 0x28 || r == 0x5B;
@@ -449,7 +493,8 @@ int _extendedA(int r) {
 }
 
 /// Letters: [isUpperRune], [isLowerRune], and the letters of other scripts (Latin extensions,
-/// Greek, Cyrillic, Hebrew, Arabic, kana, CJK, Hangul) without case.
+/// Greek, Cyrillic, Armenian, Hebrew, Arabic, the Indian scripts, Thai, Lao, Georgian, kana, CJK,
+/// Hangul) without case.
 bool isLetterRune(int r) =>
     isUpperRune(r) ||
     isLowerRune(r) ||
@@ -457,12 +502,40 @@ bool isLetterRune(int r) =>
     (r >= 0x370 && r <= 0x3FF && r != 0x37E && r != 0x387) ||
     (r >= 0x400 && r <= 0x4FF) ||
     (r >= 0x5D0 && r <= 0x5EA) ||
+    (r >= 0x531 && r <= 0x556) ||
+    (r >= 0x561 && r <= 0x587) ||
     (r >= 0x620 && r <= 0x64A) ||
+    (r >= 0x671 && r <= 0x6D3) ||
+    (r >= 0x900 && r <= 0xEFF && r != 0x964 && r != 0x965) ||
+    (r >= 0x10A0 && r <= 0x10FF) ||
+    (r >= 0x1E00 && r <= 0x1FFF) ||
     (r >= 0x3041 && r <= 0x30FF) ||
+    (r >= 0x3400 && r <= 0x4DBF) ||
     (r >= 0x4E00 && r <= 0x9FFF) ||
     (r >= 0xAC00 && r <= 0xD7A3);
 
-bool _saysSomething(String s) => s.runes.any((r) => isLetterRune(r) || _isDigit(r));
+/// Has a letter or a digit, of any script: something to read aloud (not "…", "* * *").
+bool saysSomething(String s) => s.runes.any((r) => isLetterRune(r) || _isDigit(r));
+
+/// What goes between two sentences of a paragraph when they are put together again: a space, but
+/// nothing between Chinese or Japanese ones.
+String gapBetween(String a, String b) =>
+    a.isNotEmpty && b.isNotEmpty && _noSpaces(a.runes.last) && _noSpaces(b.runes.first) ? '' : ' ';
+
+/// [sentences] of one paragraph as one text ([gapBetween]).
+String joinSentences(Iterable<String> sentences) {
+  final out = StringBuffer();
+  String? last;
+  for (final s in sentences) {
+    if (last != null) out.write(gapBetween(last, s));
+    out.write(s);
+    last = s;
+  }
+  return out.toString();
+}
+
+/// Characters of scripts written without spaces: kana, CJK, and their full-width punctuation.
+bool _noSpaces(int r) => (r > 0x3000 && r <= 0x30FF) || (r >= 0x3400 && r <= 0x9FFF) || (r >= 0xFF01 && r <= 0xFF65);
 
 // ---- bytes and slices
 

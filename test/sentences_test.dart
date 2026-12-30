@@ -136,6 +136,51 @@ void main() {
     });
   });
 
+  group('other scripts', () {
+    test('stops with a space after them: Russian, Hebrew, Arabic, Hindi, Armenian', () {
+      expect(split('— Да, — сказал он. Она ушла… Он остался.'), ['— Да, — сказал он.', 'Она ушла…', 'Он остался.']);
+      expect(split('מה יהיה? איש לא ידע!'), ['מה יהיה?', 'איש לא ידע!']);
+      expect(split('هل جاء؟ نعم، جاء.'), ['هل جاء؟', 'نعم، جاء.']);
+      expect(split('एक समय की बात है। राजा था॥ वह गया।'), ['एक समय की बात है।', 'राजा था॥', 'वह गया।']);
+      expect(split('Մի թագավոր։ Նա գնաց։'), ['Մի թագավոր։', 'Նա գնաց։']);
+    });
+    test('Chinese and Japanese put no space after a sentence; a quote may go on', () {
+      expect(split('很好的月光。我不見他！「你怎麼了？」他問。'), ['很好的月光。', '我不見他！', '「你怎麼了？」', '他問。']);
+      expect(split('「はい。」と彼は言った。名前はまだ無い。'), ['「はい。」と彼は言った。', '名前はまだ無い。']);
+    });
+    test('a long sentence without spaces is cut after a comma', () {
+      final got = sentencePieces('${'これは長い文章であり、' * 20}終わり。', maxBytes: 100);
+      for (final x in got.take(got.length - 1)) {
+        expect(x, endsWith('、'));
+      }
+      expect(got.join(), '${'これは長い文章であり、' * 20}終わり。');
+    });
+    test('something to say, in any script', () {
+      for (final s in ['Гуров', 'וינה', '猫', 'राजा', 'ὣς', '7']) {
+        expect(saysSomething(s), isTrue, reason: s);
+      }
+      for (final s in ['…', '* * *', '。', '।', '—']) {
+        expect(saysSomething(s), isFalse, reason: s);
+      }
+    });
+    test('put together again: a space between sentences, none in Chinese and Japanese', () {
+      expect(joinSentences(['One.', 'Two.']), 'One. Two.');
+      expect(joinSentences(['很好的月光。', '「你怎麼了？」', '他問。']), '很好的月光。「你怎麼了？」他問。');
+      expect(joinSentences(const []), '');
+    });
+  });
+
+  test('who reads a language: Isabella English, the online voices more when allowed', () {
+    expect(voiceFor(null), isabella);
+    expect(voiceFor('en', online: true), isabella);
+    expect(voiceFor('fr'), isNull);
+    expect(voiceFor('fr', online: true), leda);
+    expect(voiceFor('la', online: true), isNull);
+    for (final l in leda.languages) {
+      expect(languageNames, contains(l));
+    }
+  });
+
   test('character classes', () {
     for (final c in 'AZÀÞĀĹŸŹΑΩАЯ'.runes) {
       expect(isUpperRune(c), isTrue, reason: String.fromCharCode(c));

@@ -74,14 +74,17 @@ const isabella = Voice(
 );
 
 /// Gemini's "Leda", read with the listener's own Gemini API key while it has credit (GeminiTts,
-/// CreditedSynthesizer): Isabella reads on when it runs out. Many languages (Gemini detects which).
+/// CreditedSynthesizer): Isabella reads on when it runs out (English; nobody else reads the other
+/// languages yet). The languages are those Google lists for the Flash-Lite model; Gemini detects
+/// which one a text is in (https://ai.google.dev/gemini-api/docs/speech-generation).
 const leda = Voice(
   id: 'gemini_leda',
   name: 'Leda',
   description: 'Gemini · online, with your API key',
   languages: {
     'en', 'fr', 'de', 'es', 'it', 'pt', 'nl', 'fi', 'sv', 'da', 'no', 'pl', 'hu', 'el', //
-    'zh', 'ja', 'ru', 'ca', 'cs', 'he',
+    'zh', 'ja', 'ru', 'ca', 'cs', 'he', 'ar', 'tr', 'ro', 'bg', 'hr', 'sr', 'sk', 'et', 'lv', 'hi', 'bn', //
+    'ta', 'te', 'ml', 'mr', 'gu', 'kn', 'pa', 'fa', 'id', 'vi', 'ko', 'hy', 'be', 'mk', 'eu', 'gl', 'is',
   },
   engine: VoiceEngine.gemini,
   version: EngineConfig.geminiVersion,
@@ -95,9 +98,11 @@ const onlineVoices = [leda];
 
 /// The voice that reads a book in [language] (a Gutenberg code; null: not known, which for
 /// Gutenberg's catalogue and the listener's own files means English). Null: no voice yet.
-Voice? voiceFor(String? language) {
+/// [online]: the online voices may read too, when none of the phone's does (the listener chose
+/// one and gave their key).
+Voice? voiceFor(String? language, {bool online = false}) {
   final l = language ?? 'en';
-  for (final v in voices) {
+  for (final v in [...voices, if (online) ...onlineVoices]) {
     if (v.languages.contains(l)) return v;
   }
   return null;
@@ -120,4 +125,11 @@ const languageNames = {
   'da': 'Danish', 'no': 'Norwegian', 'pl': 'Polish', 'hu': 'Hungarian', 'el': 'Greek',
   'eo': 'Esperanto', 'zh': 'Chinese', 'ja': 'Japanese', 'ru': 'Russian', 'ca': 'Catalan',
   'cy': 'Welsh', 'tl': 'Tagalog', 'he': 'Hebrew', 'cs': 'Czech', 'ga': 'Irish', 'is': 'Icelandic',
+  'ar': 'Arabic', 'tr': 'Turkish', 'ro': 'Romanian', 'bg': 'Bulgarian', 'hr': 'Croatian', 'sr': 'Serbian',
+  'sk': 'Slovak', 'sl': 'Slovenian', 'et': 'Estonian', 'lv': 'Latvian', 'lt': 'Lithuanian', 'uk': 'Ukrainian',
+  'be': 'Belarusian', 'mk': 'Macedonian', 'sq': 'Albanian', 'eu': 'Basque', 'gl': 'Galician', 'hy': 'Armenian',
+  'ka': 'Georgian', 'az': 'Azerbaijani', 'fa': 'Persian', 'hi': 'Hindi', 'bn': 'Bengali', 'ta': 'Tamil',
+  'te': 'Telugu', 'ml': 'Malayalam', 'mr': 'Marathi', 'gu': 'Gujarati', 'kn': 'Kannada', 'pa': 'Punjabi',
+  'as': 'Assamese', 'or': 'Odia', 'sa': 'Sanskrit', 'id': 'Indonesian', 'vi': 'Vietnamese', 'ko': 'Korean',
+  'th': 'Thai', 'yi': 'Yiddish', 'br': 'Breton', 'fo': 'Faroese', 'bs': 'Bosnian',
 };
