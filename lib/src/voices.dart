@@ -91,6 +91,19 @@ const leda = Voice(
   version: EngineConfig.geminiVersion,
 );
 
+/// Leda as another Gemini model speaks her: the same voice to the listener, but every model's
+/// audio has hashes of its own.
+Voice ledaOn(String model) => model == EngineConfig.geminiModel
+    ? leda
+    : Voice(
+        id: leda.id,
+        name: leda.name,
+        description: leda.description,
+        languages: leda.languages,
+        engine: leda.engine,
+        version: '$model${EngineConfig.geminiRevision}',
+      );
+
 /// Every voice made on the phone; the first is the default.
 const voices = [isabella];
 

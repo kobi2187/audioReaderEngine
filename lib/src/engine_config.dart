@@ -15,7 +15,8 @@ class EngineConfig {
   /// The full Flash, not Flash-Lite (gemini-3.8-flash-lite-tts: a third cheaper, but Leda sounds
   /// different there, and it reads fewer languages).
   static const geminiModel = 'gemini-3.8-flash-tts';
-  static const geminiVersion = '$geminiModel-1';
+  static const geminiVersion = '$geminiModel$geminiRevision';
+  static const geminiRevision = '-1';
 
   /// Gemini voice name of [leda] (one of Gemini's 30 prebuilt voices).
   static const geminiVoice = 'Leda';

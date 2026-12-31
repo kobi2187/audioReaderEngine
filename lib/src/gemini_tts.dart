@@ -22,7 +22,7 @@ import 'wav.dart';
 class GeminiTts implements CancellableSynthesizer {
   GeminiTts(this.apiKey,
       {http.Client? client,
-      this.model = EngineConfig.geminiModel,
+      this.model = _model,
       this.voiceName = EngineConfig.geminiVoice,
       this.timeout = const Duration(seconds: 60),
       Uri? endpoint})
@@ -31,7 +31,11 @@ class GeminiTts implements CancellableSynthesizer {
 
   /// The listener's key (read on every request, so a new key counts at once).
   final String Function() apiKey;
-  final String model;
+
+  /// Gemini's name for the model that speaks, read on every request like the key. A name Gemini
+  /// doesn't know is a [GeminiUnavailable] with Google's own words.
+  final String Function() model;
+  static String _model() => EngineConfig.geminiModel;
   final String voiceName;
   final Duration timeout;
   final http.Client _client;
@@ -64,7 +68,9 @@ class GeminiTts implements CancellableSynthesizer {
     final http.Response r;
     try {
       r = await _client
-          .post(Uri.parse('$_endpoint$model:generateContent') /* not resolve: the colon would read as a scheme */,
+          .post(
+              Uri.parse(
+                  '$_endpoint${Uri.encodeComponent(model())}:generateContent') /* not resolve: the colon would read as a scheme */,
               headers: {'x-goog-api-key': key, 'content-type': 'application/json'},
               body: jsonEncode(body(speakable(text))))
           .timeout(timeout);

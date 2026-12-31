@@ -68,6 +68,25 @@ void main() {
           reason: 'as loud as every other voice');
     });
 
+    test('another model: asked by its name, its audio kept apart', () async {
+      final asked = <String>[];
+      var model = 'gemini-9-tts';
+      final tts = GeminiTts(() => 'k',
+          model: () => model,
+          client: MockClient((r) async {
+            asked.add(r.url.pathSegments.last);
+            return http.Response(answer(wavBytes(tone(0.2), 24000)), 200);
+          }));
+      await tts.synthesizeToWav('Hi.', wav('a'));
+      model = 'gemini-10-tts';
+      await tts.synthesizeToWav('Hi.', wav('b'));
+      expect(asked, ['gemini-9-tts:generateContent', 'gemini-10-tts:generateContent']);
+      expect(ledaOn(EngineConfig.geminiModel).hashOf('Hi.'), leda.hashOf('Hi.'));
+      expect({
+        for (final m in ['gemini-9-tts', 'gemini-10-tts', EngineConfig.geminiModel]) ledaOn(m).hashOf('Hi.')
+      }, hasLength(3));
+    });
+
     test('headerless 16-bit PCM (audio/L16) at the rate it names', () {
       final pcm = wavBytes(tone(0.5, rate: 16000), 16000).sublist(44);
       final got = GeminiTts.audioOf(utf8.encode(answer(pcm, mime: 'audio/L16;codec=pcm;rate=16000')))!;
