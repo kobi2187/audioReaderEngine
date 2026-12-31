@@ -52,7 +52,7 @@ void main() {
       }));
       await tts.synthesizeToWav('“Hello there!”', wav('a'));
       expect(sent.url.toString(),
-          'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent');
+          'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent');
       expect(sent.headers['x-goog-api-key'], 'my-key');
       final body = jsonDecode(sent.body) as Map;
       expect(body['generationConfig'], {

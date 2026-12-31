@@ -75,7 +75,7 @@ const isabella = Voice(
 
 /// Gemini's "Leda", read with the listener's own Gemini API key while it has credit (GeminiTts,
 /// CreditedSynthesizer): Isabella reads on when it runs out (English; nobody else reads the other
-/// languages yet). The languages are those Google lists for the Flash-Lite model; Gemini detects
+/// languages yet). The languages are those Google lists for the Flash model; Gemini detects
 /// which one a text is in (https://ai.google.dev/gemini-api/docs/speech-generation).
 const leda = Voice(
   id: 'gemini_leda',
@@ -84,7 +84,8 @@ const leda = Voice(
   languages: {
     'en', 'fr', 'de', 'es', 'it', 'pt', 'nl', 'fi', 'sv', 'da', 'no', 'pl', 'hu', 'el', //
     'zh', 'ja', 'ru', 'ca', 'cs', 'he', 'ar', 'tr', 'ro', 'bg', 'hr', 'sr', 'sk', 'et', 'lv', 'hi', 'bn', //
-    'ta', 'te', 'ml', 'mr', 'gu', 'kn', 'pa', 'fa', 'id', 'vi', 'ko', 'hy', 'be', 'mk', 'eu', 'gl', 'is',
+    'ta', 'te', 'ml', 'mr', 'gu', 'kn', 'pa', 'fa', 'id', 'vi', 'ko', 'hy', 'be', 'mk', 'eu', 'gl', 'is', //
+    'sl', 'lt', 'sq', 'th', 'my', 'ka', 'az', 'bs', 'as', 'or', 'ms', 'tl', 'jv', 'ban', 'min',
   },
   engine: VoiceEngine.gemini,
   version: EngineConfig.geminiVersion,
@@ -132,4 +133,5 @@ const languageNames = {
   'te': 'Telugu', 'ml': 'Malayalam', 'mr': 'Marathi', 'gu': 'Gujarati', 'kn': 'Kannada', 'pa': 'Punjabi',
   'as': 'Assamese', 'or': 'Odia', 'sa': 'Sanskrit', 'id': 'Indonesian', 'vi': 'Vietnamese', 'ko': 'Korean',
   'th': 'Thai', 'yi': 'Yiddish', 'br': 'Breton', 'fo': 'Faroese', 'bs': 'Bosnian',
+  'my': 'Burmese', 'ms': 'Malay', 'jv': 'Javanese', 'ban': 'Balinese', 'min': 'Minangkabau',
 };

@@ -12,9 +12,9 @@ class EngineConfig {
 
   /// Gemini's text-to-speech model for the online voice (Leda), and its version: the model, then
   /// the revision of what is done around it, as for [kokoroVersion]. Part of every block hash.
-  /// Flash-Lite: Google's "cost-efficient" speech model (gemini-3.8-flash-tts sounds richer and
-  /// costs more).
-  static const geminiModel = 'gemini-3.8-flash-lite-tts';
+  /// The full Flash, not Flash-Lite (gemini-3.8-flash-lite-tts: a third cheaper, but Leda sounds
+  /// different there, and it reads fewer languages).
+  static const geminiModel = 'gemini-3.8-flash-tts';
   static const geminiVersion = '$geminiModel-1';
 
   /// Gemini voice name of [leda] (one of Gemini's 30 prebuilt voices).
